@@ -2,7 +2,7 @@
 
 Using **NLTK** to clean and analyze `friends.txt` (Wikipedia article on Friendship).
 
-This README covers **Task 1: Tokenize into sentences and words** and **Task 2: Remove stop words and punctuation.**
+This README covers the full Assignment 1 pipeline: **tokenization**, **stop-word removal**, and **stemming vs lemmatization**.
 
 ---
 
@@ -13,7 +13,7 @@ pip install -r requirements.txt
 python assignment_1/tokenize_text.py
 ```
 
-The first run downloads NLTK data files (`punkt`, `punkt_tab`, `stopwords`) — about 1 MB, cached locally.
+The first run downloads NLTK data files (`punkt`, `punkt_tab`, `stopwords`, `wordnet`, `omw-1.4`, `averaged_perceptron_tagger_eng`) — cached locally after download.
 
 ---
 
@@ -271,13 +271,103 @@ Removed: `is`, `a`, `of`, `between`, `.` (stop words and punctuation)
 
 ---
 
-## What's next (Task 3)
+## Task 3: Porter Stemmer vs WordNet Lemmatizer
 
-| Task | Goal | NLTK tools |
-|------|------|------------|
-| 3 | Stem vs lemma comparison | `PorterStemmer`, `WordNetLemmatizer` |
+After cleaning, words still appear in different **inflected forms** — plurals, verb tenses, adjective comparatives. Task 3 normalizes them to a base form using two different approaches.
 
-Task 2 output (cleaned word lists) feeds directly into Task 3.
+### Porter Stemmer (rule-based)
+
+The **Porter Stemmer** applies a fixed list of suffix-stripping rules:
+
+```
+studies   -> studi      (chops -ies)
+friendships -> friendship (chops -s)
+university -> univers    (chops -ity)
+```
+
+It is **fast** and **simple**, but it blindly cuts suffixes without checking whether the result is a real English word. `studi` and `univers` are not valid dictionary entries.
+
+### WordNet Lemmatizer (dictionary-based)
+
+The **WordNet Lemmatizer** looks up words in the **WordNet** lexical database — a large English dictionary with morphological links between word forms.
+
+```
+studies   -> study       (verb/noun dictionary form)
+friendships -> friendship
+university -> university  (already a base form — no change)
+```
+
+It needs a **part-of-speech (POS) hint** because the same spelling can lemmatize differently:
+
+| Word | POS | Lemma |
+|------|-----|-------|
+| `running` | verb | `run` |
+| `running` | noun | `running` |
+
+We use NLTK's `pos_tag()` to guess each word's POS before lemmatizing.
+
+### Our Task 3 pipeline
+
+```python
+stemmer = PorterStemmer()
+lemmatizer = WordNetLemmatizer()
+
+for word, tag in pos_tag(unique_words):
+    stem  = stemmer.stem(word)
+    lemma = lemmatizer.lemmatize(word, pos=get_wordnet_pos(tag))
+```
+
+### Output table format
+
+```
+Original Word          Stem                   Lemma
+------------------------------------------------------------------
+abilities              abil                   ability
+academic               academ                 academic
+studies                studi                  study
+supportive             support                supportive
+```
+
+The script prints:
+
+1. **Statistics** — how many words changed under each method
+2. **Highlights** — words where stem and lemma disagree (best learning examples)
+3. **Full table** — every unique cleaned word with `[Original] -> [Stem] -> [Lemma]`
+
+### Why lemmas preserve morphological root integrity better than stems
+
+**Morphological root integrity** means the normalized form is a **valid, meaningful base word** that humans and dictionaries recognize — not a truncated fragment.
+
+| Criterion | Porter Stem | WordNet Lemma |
+|-----------|-------------|---------------|
+| Method | Rule-based suffix chopping | Dictionary lookup + morphology |
+| Output validity | Often produces non-words (`studi`, `gener`, `capabl`) | Always a real dictionary word (`study`, `general`, `capable`) |
+| POS awareness | No — treats every word the same | Yes — uses noun/verb/adjective/adverb context |
+| Irregular forms | Fails on irregulars (`better` -> `better`) | Handles irregulars with POS (`better` adj -> `good`) |
+| Over-stemming | Can merge unrelated words to same stem | Keeps distinct lemmas separate when meanings differ |
+
+**Stems** optimize for **compression** — reducing token variety quickly for bag-of-words models, at the cost of readability and accuracy.
+
+**Lemmas** optimize for **lexical accuracy** — each output maps to a WordNet synset (a meaning cluster). That makes lemmas better for search, question answering, and any task where the result must be a word a person would recognize.
+
+**Example from `friends.txt`:**
+
+| Original | Stem (Porter) | Lemma (WordNet) | Problem with stem |
+|----------|---------------|-----------------|-------------------|
+| `abilities` | `abil` | `ability` | `abil` is not a word |
+| `studies` | `studi` | `study` | `studi` is not a word |
+| `generally` | `gener` | `generally` | `gener` could wrongly match unrelated tokens |
+
+For Assignment 1's comparative table, look at rows where **Stem != Lemma** — those are the clearest evidence that lemmatization preserves real morphological roots while stemming does not.
+
+### Key functions (Task 3)
+
+| Function | Purpose |
+|----------|---------|
+| `get_wordnet_pos(tag)` | Map POS tag to WordNet category |
+| `stem_and_lemmatize_word(...)` | Stem + lemmatize one word |
+| `build_stem_lemma_table(words)` | Process all unique cleaned words |
+| `print_stem_lemma_table(rows)` | Print the assignment comparison table |
 
 ---
 
@@ -289,5 +379,7 @@ Task 2 output (cleaned word lists) feeds directly into Task 3.
 | **Corpus** | A collection of text (here: one Wikipedia article) |
 | **Punkt** | NLTK's pre-trained sentence segmentation model |
 | **Stop word** | High-frequency word with little meaning (`the`, `is`, `a`) |
-| **Stem** | Crude word root by chopping suffixes — Task 3 |
-| **Lemma** | Dictionary form of a word (`running` → `run`) — Task 3 |
+| **Stem** | Crude word root by chopping suffixes (Porter Stemmer) |
+| **Lemma** | Dictionary form of a word (`studies` -> `study`) |
+| **WordNet** | NLTK's lexical database linking words to meanings |
+| **POS tag** | Grammatical category label (noun, verb, adjective, ...) |

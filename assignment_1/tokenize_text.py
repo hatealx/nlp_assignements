@@ -1,8 +1,9 @@
 """
-Assignment 1 — Text preprocessing pipeline (Tasks 1 & 2).
+Assignment 1 — Text preprocessing pipeline (Tasks 1, 2 & 3).
 
 Task 1: Tokenize friends.txt into sentences and words.
 Task 2: Strip standard English stop words and punctuation.
+Task 3: Run filtered words through Porter Stemmer and WordNet Lemmatizer.
 
 Run:
     python assignment_1/tokenize_text.py
@@ -16,7 +17,9 @@ First run downloads small NLTK data files (~1 MB) automatically.
 from pathlib import Path
 
 import nltk
-from nltk.corpus import stopwords
+from nltk.corpus import stopwords, wordnet
+from nltk.stem import PorterStemmer, WordNetLemmatizer
+from nltk.tag import pos_tag
 from nltk.tokenize import sent_tokenize, word_tokenize
 
 # ---------------------------------------------------------------------------
@@ -36,16 +39,20 @@ def ensure_nltk_data() -> None:
 
     We download them once; NLTK caches them in ~/nltk_data (or %APPDATA%\\nltk_data).
     """
-    for resource in ("punkt_tab", "punkt", "stopwords"):
+    resources = (
+        ("tokenizers/punkt_tab", "punkt_tab"),
+        ("tokenizers/punkt", "punkt"),
+        ("corpora/stopwords", "stopwords"),
+        ("corpora/wordnet", "wordnet"),
+        ("corpora/omw-1.4", "omw-1.4"),
+        ("taggers/averaged_perceptron_tagger_eng", "averaged_perceptron_tagger_eng"),
+    )
+    for find_path, download_name in resources:
         try:
-            if resource == "stopwords":
-                nltk.data.find(f"corpora/{resource}")
-            else:
-                nltk.data.find(f"tokenizers/{resource}")
+            nltk.data.find(find_path)
         except (LookupError, Exception):
-            # Re-download if missing or corrupted (e.g. interrupted download)
-            print(f"Downloading NLTK resource: {resource} ...")
-            nltk.download(resource, quiet=True)
+            print(f"Downloading NLTK resource: {download_name} ...")
+            nltk.download(download_name, quiet=True)
 
 
 def get_english_stopwords() -> set[str]:
@@ -280,6 +287,151 @@ def print_stopword_examples(words_per_sentence: list[list[str]], n: int = 15) ->
     print()
 
 
+def get_wordnet_pos(treebank_tag: str) -> str:
+    """
+    Convert a Penn Treebank POS tag to a WordNet POS tag for lemmatization.
+
+    WordNetLemmatizer needs to know whether a word is a noun, verb, adjective,
+    or adverb — the same surface form can lemmatize differently:
+        'running' as verb (VBG) -> 'run'
+        'running' as noun (NN)  -> 'running'
+
+    Args:
+        treebank_tag: Tag from pos_tag(), e.g. 'NN', 'VBD', 'JJ'.
+
+    Returns:
+        WordNet POS constant: wordnet.NOUN, VERB, ADJ, or ADV.
+    """
+    if treebank_tag.startswith("J"):
+        return wordnet.ADJ
+    if treebank_tag.startswith("V"):
+        return wordnet.VERB
+    if treebank_tag.startswith("N"):
+        return wordnet.NOUN
+    if treebank_tag.startswith("R"):
+        return wordnet.ADV
+    return wordnet.NOUN  # default when tag is unclear
+
+
+def stem_and_lemmatize_word(
+    word: str,
+    stemmer: PorterStemmer,
+    lemmatizer: WordNetLemmatizer,
+    treebank_tag: str,
+) -> tuple[str, str, str]:
+    """
+    Task 3: Apply Porter Stemmer and WordNet Lemmatizer to one cleaned word.
+
+    Args:
+        word: Lowercase alphabetic word (from Task 2).
+        stemmer: PorterStemmer instance (reused for efficiency).
+        lemmatizer: WordNetLemmatizer instance.
+        treebank_tag: POS tag from pos_tag() for context-aware lemmatization.
+
+    Returns:
+        Tuple of (original, stem, lemma).
+    """
+    stem = stemmer.stem(word)
+    lemma = lemmatizer.lemmatize(word, pos=get_wordnet_pos(treebank_tag))
+    return word, stem, lemma
+
+
+def build_stem_lemma_table(words: list[str]) -> list[tuple[str, str, str]]:
+    """
+    Task 3: Build stem/lemma comparisons for all unique cleaned words.
+
+    Steps:
+        1. Deduplicate and sort words alphabetically.
+        2. POS-tag each unique word (helps lemmatizer pick the right dictionary entry).
+        3. Run PorterStemmer and WordNetLemmatizer on every word.
+
+    Args:
+        words: Flat list of cleaned words from Task 2.
+
+    Returns:
+        List of (original, stem, lemma) tuples, sorted by original word.
+    """
+    stemmer = PorterStemmer()
+    lemmatizer = WordNetLemmatizer()
+
+    unique_words = sorted(set(words))
+    # pos_tag needs a list of tokens; returns [(word, tag), ...]
+    tagged_words = pos_tag(unique_words)
+
+    rows: list[tuple[str, str, str]] = []
+    for word, tag in tagged_words:
+        rows.append(stem_and_lemmatize_word(word, stemmer, lemmatizer, tag))
+    return rows
+
+
+def print_stem_lemma_table(rows: list[tuple[str, str, str]]) -> None:
+    """
+    Print the assignment output table: [Original Word] -> [Stem] -> [Lemma].
+
+    Shows every unique cleaned word from friends.txt.
+    """
+    print(f"\n{'=' * 70}")
+    print(" TASK 3: STEM vs LEMMA COMPARISON TABLE")
+    print(f"{'=' * 70}\n")
+
+    header = f"{'Original Word':<22} {'Stem':<22} {'Lemma':<22}"
+    divider = "-" * len(header)
+    print(header)
+    print(divider)
+
+    for original, stem, lemma in rows:
+        print(f"{original:<22} {stem:<22} {lemma:<22}")
+
+    print(divider)
+    print(f"Total unique words: {len(rows)}")
+    print()
+
+
+def print_stem_lemma_highlights(rows: list[tuple[str, str, str]], n: int = 20) -> None:
+    """
+    Show words where stem and lemma differ — best examples for learning.
+
+    These cases illustrate why lemmatization often produces more readable,
+    dictionary-valid roots than rule-based stemming.
+    """
+    # Words where at least stem or lemma differs from original
+    interesting = [
+        (orig, stem, lemma)
+        for orig, stem, lemma in rows
+        if stem != orig or lemma != orig
+    ]
+    # Prioritize rows where stem != lemma (stemmer and lemmatizer disagree)
+    disagreements = [(o, s, l) for o, s, l in interesting if s != l]
+    sample = disagreements[:n]
+
+    print(f"{'=' * 70}")
+    print(f" HIGHLIGHTS: words where Stem != Lemma (first {len(sample)})")
+    print(f"{'=' * 70}\n")
+    print(f"{'Original Word':<22} {'Stem':<22} {'Lemma':<22}")
+    print("-" * 66)
+    for original, stem, lemma in sample:
+        print(f"{original:<22} {stem:<22} {lemma:<22}")
+    print()
+    print(f"  Words where stem != lemma: {len(disagreements)} of {len(rows)}")
+    print()
+
+
+def print_stem_lemma_stats(rows: list[tuple[str, str, str]]) -> None:
+    """Summary counts for stem vs lemma transformations."""
+    stem_changed = sum(1 for o, s, l in rows if s != o)
+    lemma_changed = sum(1 for o, s, l in rows if l != o)
+    stem_lemma_differ = sum(1 for o, s, l in rows if s != l)
+
+    print(f"{'=' * 70}")
+    print(" TASK 3 STATISTICS")
+    print(f"{'=' * 70}")
+    print(f"  Unique words analyzed      : {len(rows):,}")
+    print(f"  Stem differs from original : {stem_changed:,}")
+    print(f"  Lemma differs from original: {lemma_changed:,}")
+    print(f"  Stem != Lemma              : {stem_lemma_differ:,}")
+    print()
+
+
 def main() -> None:
     ensure_nltk_data()
 
@@ -301,7 +453,15 @@ def main() -> None:
     print_cleaning_stats(words_per_sentence, cleaned_per_sentence)
     print_cleaning_sample(words_per_sentence, cleaned_per_sentence, n=3)
 
-    print("Tasks 1 & 2 complete. Next: Porter Stemmer and WordNet Lemmatizer.")
+    # --- Task 3: Porter Stemmer and WordNet Lemmatizer ---
+    cleaned_words = flatten_tokens(cleaned_per_sentence)
+    stem_lemma_rows = build_stem_lemma_table(cleaned_words)
+
+    print_stem_lemma_stats(stem_lemma_rows)
+    print_stem_lemma_highlights(stem_lemma_rows)
+    print_stem_lemma_table(stem_lemma_rows)
+
+    print("Assignment 1 complete.")
 
 
 if __name__ == "__main__":

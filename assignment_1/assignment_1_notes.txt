@@ -1,0 +1,103 @@
+ASSIGNMENT 1 — NOTEBOOK SUMMARY
+Text Preprocessing Pipeline (friends.txt)
+==========================================
+
+PIPELINE DIAGRAM
+----------------
+
+friends.txt (raw text)
+        |
+        v
++------------------+
+|  TASK 1          |
+|  Tokenize        |
+|  sent_tokenize() | --> sentences
+|  word_tokenize() | --> words (+ punctuation)
++------------------+
+        |
+        v
++------------------+
+|  TASK 2          |
+|  Clean           |
+|  remove punct    | --> drop . , [ ] 1 2 ...
+|  remove stopwords| --> drop the, is, a, of ...
+|  lowercase       |
++------------------+
+        |
+        v
++------------------+
+|  TASK 3          |
+|  Normalize       |
+|  Porter Stemmer  | --> crude root (studies -> studi)
+|  WordNet Lemma   | --> dictionary form (studies -> study)
++------------------+
+        |
+        v
+[Original Word] -> [Stem] -> [Lemma]
+
+
+ONE-LINE FLOW
+-------------
+
+Text -> sentences -> words -> clean -> stem & lemmatize -> compare table
+
+
+KEY DEFINITIONS
+---------------
+
+Token          Smallest text unit (word, punctuation, number)
+Tokenization   Splitting text into tokens
+Sentence       Complete thought; split with sent_tokenize()
+Word token     Individual word/punctuation; split with word_tokenize()
+Corpus         A body of text used for NLP (here: friends.txt)
+Stop word      Very common word with little meaning (the, is, a)
+Punctuation    Symbols like . , " ( ) [ ] — removed in Task 2
+Stem           Rough root by cutting suffixes (Porter Stemmer)
+Lemma          Real dictionary base form (WordNet Lemmatizer)
+POS tag        Grammatical label: noun, verb, adjective, adverb
+WordNet        NLTK dictionary database used for lemmatization
+Morphology     How words change form (run -> running -> ran)
+
+
+MAIN NLTK TOOLS
+---------------
+
+Task 1   sent_tokenize()              text -> sentences
+Task 1   word_tokenize()              sentence -> words
+Task 2   stopwords.words("english")   list of stop words
+Task 3   PorterStemmer()              word -> stem
+Task 3   WordNetLemmatizer()          word -> lemma
+Task 3   pos_tag()                    word -> grammar tag (helps lemma)
+
+
+STEM vs LEMMA
+-------------
+
+                Stem                    Lemma
+Method          Rule-based (chop)       Dictionary + POS
+Speed           Fast                    Slower
+Output          Often not a real word   Always a real word
+Example         studies -> studi        studies -> study
+Best for        Quick compression       Search, meaning, accuracy
+
+Key idea: Lemmas preserve morphological root integrity — the result is a
+valid word humans recognize.
+
+
+MINI EXAMPLE (one sentence)
+---------------------------
+
+Raw:     Friendship is a relationship of mutual affection.
+Task 1:  ['Friendship','is','a','relationship','of','mutual','affection','.']
+Task 2:  ['friendship','relationship','mutual','affection']
+Task 3:  friendship -> friendship -> friendship
+
+
+5 THINGS TO REMEMBER
+--------------------
+
+1. Tokenize first — NLP works on tokens, not raw strings
+2. Don't use split() alone — it breaks on abbreviations and glues punctuation
+3. Stop words add noise — remove before analysis
+4. Stem != Lemma — stem chops; lemma looks up
+5. 461 of 863 unique words had different stem vs lemma in friends.txt
