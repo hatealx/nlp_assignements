@@ -2,7 +2,7 @@
 
 Using **NLTK** to clean and analyze `friends.txt` (Wikipedia article on Friendship).
 
-This README focuses on **Task 1: Tokenize into sentences and words.**
+This README covers **Task 1: Tokenize into sentences and words** and **Task 2: Remove stop words and punctuation.**
 
 ---
 
@@ -13,7 +13,7 @@ pip install -r requirements.txt
 python assignment_1/tokenize_text.py
 ```
 
-The first run downloads NLTK data files (`punkt`, `punkt_tab`) — about 1 MB, cached locally.
+The first run downloads NLTK data files (`punkt`, `punkt_tab`, `stopwords`) — about 1 MB, cached locally.
 
 ---
 
@@ -190,14 +190,94 @@ Input file: `assignment_0/friends.txt`
 
 ---
 
-## What's next (Tasks 2 & 3)
+## Task 2: Remove stop words and punctuation
+
+After tokenization, many tokens carry little analytical value. Task 2 filters them out.
+
+### What are stop words?
+
+**Stop words** are extremely common words that appear in almost every sentence but rarely help distinguish *topics* or *meaning*:
+
+| Stop word | Role in sentence |
+|-----------|------------------|
+| `the` | article |
+| `is`, `are`, `was` | verbs (being) |
+| `a`, `an` | articles |
+| `of`, `in`, `to`, `with` | prepositions |
+
+NLTK ships a standard list of **179 English stop words** via `nltk.corpus.stopwords`.
+
+### How we remove punctuation
+
+Task 1's `word_tokenize()` already separates punctuation into its own tokens:
+
+```python
+['Friendship', 'is', 'a', 'relationship', '.']
+#                                            ^ punctuation token
+```
+
+We drop any token where `token.isalpha()` is `False`. That removes:
+
+- Punctuation: `. , " ( ) [ ]`
+- Numbers: `1`, `2` (Wikipedia citation markers)
+- Non-word symbols: `` ` ``, `''`
+
+### Our Task 2 pipeline
+
+```python
+stop_words = set(stopwords.words("english"))
+
+def clean_tokens(tokens):
+    cleaned = []
+    for token in tokens:
+        if token.isalpha() and token.lower() not in stop_words:
+            cleaned.append(token.lower())
+    return cleaned
+```
+
+Visual flow:
+
+```
+['Friendship', 'is', 'a', 'relationship', 'of', 'mutual', 'affection', '.']
+        │
+        │  drop non-alpha (punctuation, numbers)
+        │  drop stop words (is, a, of)
+        │  lowercase remaining words
+        ▼
+['friendship', 'relationship', 'mutual', 'affection']
+```
+
+### Example: Sentence 1 before and after
+
+**Before (10 tokens):**
+```python
+['Friendship', 'is', 'a', 'relationship', 'of', 'mutual', 'affection', 'between', 'people', '.']
+```
+
+**After (5 tokens):**
+```python
+['friendship', 'relationship', 'mutual', 'affection', 'people']
+```
+
+Removed: `is`, `a`, `of`, `between`, `.` (stop words and punctuation)
+
+### Key functions (Task 2)
+
+| Function | Purpose |
+|----------|---------|
+| `get_english_stopwords()` | Load NLTK's 179-word English stop list |
+| `clean_tokens(tokens)` | Filter one sentence's tokens |
+| `clean_document(words_per_sentence)` | Filter every sentence |
+
+---
+
+## What's next (Task 3)
 
 | Task | Goal | NLTK tools |
 |------|------|------------|
-| 2 | Remove stop words & punctuation | `stopwords`, string punctuation |
 | 3 | Stem vs lemma comparison | `PorterStemmer`, `WordNetLemmatizer` |
 
-Task 1 output (token lists) feeds directly into Task 2.
+Task 2 output (cleaned word lists) feeds directly into Task 3.
 
 ---
 
@@ -208,6 +288,6 @@ Task 1 output (token lists) feeds directly into Task 2.
 | **Token** | A single unit of text (word, punctuation mark, number) |
 | **Corpus** | A collection of text (here: one Wikipedia article) |
 | **Punkt** | NLTK's pre-trained sentence segmentation model |
-| **Stop word** | High-frequency word with little meaning (`the`, `is`, `a`) — Task 2 |
+| **Stop word** | High-frequency word with little meaning (`the`, `is`, `a`) |
 | **Stem** | Crude word root by chopping suffixes — Task 3 |
 | **Lemma** | Dictionary form of a word (`running` → `run`) — Task 3 |

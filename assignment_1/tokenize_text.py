@@ -1,9 +1,8 @@
 """
-Assignment 1 — Task 1: Tokenize text into sentences and words.
+Assignment 1 — Text preprocessing pipeline (Tasks 1 & 2).
 
-Reads friends.txt (scraped Wikipedia text) and uses NLTK to split it into:
-    1. Sentences  — complete thoughts ending with . ? or !
-    2. Words      — individual tokens within each sentence
+Task 1: Tokenize friends.txt into sentences and words.
+Task 2: Strip standard English stop words and punctuation.
 
 Run:
     python assignment_1/tokenize_text.py
@@ -17,6 +16,7 @@ First run downloads small NLTK data files (~1 MB) automatically.
 from pathlib import Path
 
 import nltk
+from nltk.corpus import stopwords
 from nltk.tokenize import sent_tokenize, word_tokenize
 
 # ---------------------------------------------------------------------------
@@ -36,13 +36,29 @@ def ensure_nltk_data() -> None:
 
     We download them once; NLTK caches them in ~/nltk_data (or %APPDATA%\\nltk_data).
     """
-    for resource in ("punkt_tab", "punkt"):
+    for resource in ("punkt_tab", "punkt", "stopwords"):
         try:
-            nltk.data.find(f"tokenizers/{resource}")
+            if resource == "stopwords":
+                nltk.data.find(f"corpora/{resource}")
+            else:
+                nltk.data.find(f"tokenizers/{resource}")
         except (LookupError, Exception):
             # Re-download if missing or corrupted (e.g. interrupted download)
             print(f"Downloading NLTK resource: {resource} ...")
             nltk.download(resource, quiet=True)
+
+
+def get_english_stopwords() -> set[str]:
+    """
+    Return NLTK's built-in list of standard English stop words.
+
+    Stop words are very common words (the, is, a, of, ...) that carry little
+    unique meaning. Removing them reduces noise before stemming/lemmatization.
+
+    Returns:
+        Set of lowercase stop words, e.g. {'the', 'is', 'a', 'of', ...}
+    """
+    return set(stopwords.words("english"))
 
 
 def load_text(filepath: Path) -> str:
@@ -93,6 +109,56 @@ def tokenize_document(text: str) -> list[list[str]]:
     """
     sentences = tokenize_sentences(text)
     return [tokenize_words(sentence) for sentence in sentences]
+
+
+def clean_tokens(tokens: list[str], stop_words: set[str] | None = None) -> list[str]:
+    """
+    Task 2: Remove punctuation and standard English stop words from one token list.
+
+    Filtering rules (applied in order):
+        1. Drop tokens that are not purely alphabetic  -> removes punctuation,
+           numbers, citation brackets like '[', '1', ']'
+        2. Lowercase remaining words                   -> 'Friendship' -> 'friendship'
+        3. Drop words in the English stop-word list    -> removes 'is', 'a', 'the', ...
+
+    Args:
+        tokens: Word tokens from word_tokenize() (may include punctuation).
+        stop_words: Set of stop words to remove. Defaults to NLTK English list.
+
+    Returns:
+        Cleaned list of lowercase alphabetic words only.
+
+    Example:
+        >>> clean_tokens(['Friendship', 'is', 'a', 'relationship', '.'])
+        ['friendship', 'relationship']
+    """
+    if stop_words is None:
+        stop_words = get_english_stopwords()
+
+    cleaned: list[str] = []
+    for token in tokens:
+        # isalpha() is True only for letters — filters out '.', ',', '[', '1', etc.
+        if token.isalpha() and token.lower() not in stop_words:
+            cleaned.append(token.lower())
+    return cleaned
+
+
+def clean_document(words_per_sentence: list[list[str]]) -> list[list[str]]:
+    """
+    Task 2: Apply stop-word and punctuation removal to every sentence.
+
+    Args:
+        words_per_sentence: Output of tokenize_document() from Task 1.
+
+    Returns:
+        Same nested structure, but each inner list contains cleaned words only.
+    """
+    return [clean_tokens(words) for words in words_per_sentence]
+
+
+def flatten_tokens(words_per_sentence: list[list[str]]) -> list[str]:
+    """Flatten nested token lists into one list (useful for counting)."""
+    return [word for words in words_per_sentence for word in words]
 
 
 def print_sample(sentences: list[str], words_per_sentence: list[list[str]], n: int = 5) -> None:
@@ -146,6 +212,74 @@ def compare_naive_split(text: str) -> None:
     print()
 
 
+def print_cleaning_sample(
+    words_per_sentence: list[list[str]],
+    cleaned_per_sentence: list[list[str]],
+    n: int = 5,
+) -> None:
+    """Show before/after cleaning for the first n sentences."""
+    print(f"\n{'=' * 70}")
+    print(f" TASK 2 SAMPLE: stop words & punctuation removed (first {n} sentences)")
+    print(f"{'=' * 70}\n")
+
+    for i, (before, after) in enumerate(zip(words_per_sentence, cleaned_per_sentence)):
+        if i >= n:
+            break
+        removed = len(before) - len(after)
+        print(f"Sentence {i + 1}:")
+        print(f"  Before ({len(before)} tokens): {before}")
+        print(f"  After  ({len(after)} tokens): {after}")
+        print(f"  Removed: {removed} tokens")
+        print()
+
+
+def print_cleaning_stats(
+    words_per_sentence: list[list[str]],
+    cleaned_per_sentence: list[list[str]],
+) -> None:
+    """Print how many tokens were removed by stop-word/punctuation filtering."""
+    before_all = flatten_tokens(words_per_sentence)
+    after_all = flatten_tokens(cleaned_per_sentence)
+    stop_words = get_english_stopwords()
+
+    # Count what got removed and why
+    removed_punct_or_number = sum(
+        1 for t in before_all if not t.isalpha()
+    )
+    removed_stopwords = sum(
+        1 for t in before_all if t.isalpha() and t.lower() in stop_words
+    )
+
+    print(f"{'=' * 70}")
+    print(" TASK 2 CLEANING STATISTICS")
+    print(f"{'=' * 70}")
+    print(f"  Tokens before cleaning     : {len(before_all):,}")
+    print(f"  Tokens after cleaning      : {len(after_all):,}")
+    print(f"  Total tokens removed       : {len(before_all) - len(after_all):,}")
+    print(f"    - punctuation / numbers  : {removed_punct_or_number:,}")
+    print(f"    - stop words             : {removed_stopwords:,}")
+    print(f"  Unique words after cleaning: {len(set(after_all)):,}")
+    print(f"  English stop words used    : {len(stop_words)}")
+    print()
+
+
+def print_stopword_examples(words_per_sentence: list[list[str]], n: int = 15) -> None:
+    """Show a sample of stop words actually found in our corpus."""
+    stop_words = get_english_stopwords()
+    before_all = flatten_tokens(words_per_sentence)
+
+    found = sorted({t.lower() for t in before_all if t.isalpha() and t.lower() in stop_words})
+    sample = found[:n]
+
+    print(f"{'=' * 70}")
+    print(" STOP WORDS FOUND IN friends.txt (sample)")
+    print(f"{'=' * 70}")
+    print(f"  {', '.join(sample)}")
+    if len(found) > n:
+        print(f"  ... and {len(found) - n} more")
+    print()
+
+
 def main() -> None:
     ensure_nltk_data()
 
@@ -158,9 +292,16 @@ def main() -> None:
 
     compare_naive_split(text)
     print_stats(text, sentences, words_per_sentence)
-    print_sample(sentences, words_per_sentence, n=5)
+    print_sample(sentences, words_per_sentence, n=3)
 
-    print("Task 1 complete. Next: stop words, punctuation, stemmer, lemmatizer.")
+    # --- Task 2: strip stop words and punctuation ---
+    cleaned_per_sentence = clean_document(words_per_sentence)
+
+    print_stopword_examples(words_per_sentence)
+    print_cleaning_stats(words_per_sentence, cleaned_per_sentence)
+    print_cleaning_sample(words_per_sentence, cleaned_per_sentence, n=3)
+
+    print("Tasks 1 & 2 complete. Next: Porter Stemmer and WordNet Lemmatizer.")
 
 
 if __name__ == "__main__":
