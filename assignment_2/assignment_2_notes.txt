@@ -1,0 +1,147 @@
+ASSIGNMENT 2 — NOTEBOOK SUMMARY
+Syntactic Tagging / POS Tagging (2e.txt + spaCy)
+=================================================
+
+PIPELINE DIAGRAM
+----------------
+
+2e.txt (raw text)
+        |
+        v
+  spacy.load("en_core_web_sm")
+        |
+        v
+  doc = nlp(text)          --> spaCy Doc (processed tokens)
+        |
+        v
+  for token in doc:
+      token.text           --> the word
+      token.pos_           --> Universal POS tag (NOUN, VERB, ADJ...)
+      token.tag_           --> Detailed tag (NN, VBD, JJ...)
+        |
+        v
+  collect_pos_variations() --> find ambiguous words (same word, different pos_)
+        |
+        v
+  Ambiguity report + full POS table
+
+
+ONE-LINE FLOW
+-------------
+
+Text -> spaCy parse -> tag each token (pos_, tag_) -> find lexical ambiguity
+
+
+KEY DEFINITIONS
+---------------
+
+POS tagging        Labeling each word with its grammatical role
+Syntactic tagging  Same as POS tagging (syntax = sentence structure)
+Token              One word or punctuation unit in a spaCy Doc
+Doc                spaCy container for processed text (list of tokens)
+Universal POS      Coarse tagset shared across languages (pos_)
+Detailed tag       Fine-grained English tag - Penn Treebank (tag_)
+Lexical ambiguity  One word spelling, multiple grammatical roles/meanings
+Context            Surrounding words that help the tagger choose the right POS
+Generator (yield)  Function that produces items one at a time (memory efficient)
+Counter            Dict-like object that counts occurrences (e.g. NOUN: 469)
+
+
+pos_ vs tag_
+------------
+
+pos_  = Universal POS   --> simple, cross-language (NOUN, VERB, ADJ, ADV, DET...)
+tag_  = Detailed tag    --> English-specific (NN, NNS, VBD, JJ, RB, DT...)
+
+Example: "studies"
+  as noun  --> pos_=NOUN   tag_=NNS
+  as verb  --> pos_=VERB   tag_=VBZ
+
+
+COMMON pos_ TAGS (memorize these)
+---------------------------------
+
+NOUN    noun           (children, friendship, term)
+VERB    verb           (refers, learn, gifted as verb)
+ADJ     adjective      (gifted, exceptional, strong)
+ADV     adverb         (twice, very, often)
+DET     determiner     (the, a, this)
+ADP     preposition    (in, of, to, as)
+PRON    pronoun        (it, they, who)
+AUX     auxiliary verb (is, are, has, been)
+CCONJ   conjunction    (and, but, or)
+PUNCT   punctuation    (. , " -)
+PROPN   proper noun    (Nikola, Tesla, Gifted in titles)
+SCONJ   subordinating  (as, because, when)
+
+
+MAIN spaCy ATTRIBUTES
+---------------------
+
+token.text    the word string ("gifted")
+token.pos_    Universal POS tag
+token.tag_    Detailed Penn Treebank tag
+token.i       index (position) of token in the Doc (0, 1, 2...)
+token.is_alpha   True if word contains only letters
+token.is_space   True if token is whitespace
+
+
+KEY FUNCTIONS IN OUR SCRIPT
+---------------------------
+
+load_spacy_model()         load en_core_web_sm (downloads if missing)
+parse_text(nlp, text)      run nlp(text) -> Doc
+iter_content_tokens(doc)   yield each token, skip spaces
+print_pos_table(doc)       print Token | pos_ | tag_ table
+collect_pos_variations()   find words with multiple pos_ tags
+print_ambiguity_report()   show ambiguous words + context snippets
+
+
+LEXICAL AMBIGUITY — HOW WE DETECT IT
+------------------------------------
+
+1. Loop every word in doc
+2. Record: word (lowercase) + pos_ + context snippet
+3. Group: variations[word][pos] = list of examples
+4. Keep word only if it has 2+ different pos_ tags
+
+Example from 2e.txt:
+  gifted  ->  ADJ, VERB, PROPN
+  as      ->  ADP, ADV, SCONJ
+  twice   ->  ADV, ADJ, DET, PRON
+
+
+WHY CONTEXT MATTERS
+-------------------
+
+Same word + different sentence = different tag
+
+  "they like school"           --> like = VERB
+  "like those gifted"          --> like = ADP (preposition)
+  "acknowledged as gifted"     --> as = ADP
+  "As work demands increase"   --> As = SCONJ
+
+
+RESULTS ON 2e.txt
+-----------------
+
+Total tokens tagged     ~2,000+
+Most common pos_        NOUN (469), PUNCT (324), VERB (220)
+Ambiguous word forms    35 words (same spelling, multiple pos_)
+
+
+ASSIGNMENT 1 vs ASSIGNMENT 2
+-----------------------------
+
+Assignment 1 (NLTK)     text PREPROCESSING  --> tokenize, clean, stem/lemmatize
+Assignment 2 (spaCy)    text ANALYSIS       --> label grammar of each token
+
+
+5 THINGS TO REMEMBER
+--------------------
+
+1. POS tagging = labeling grammatical role of each word
+2. pos_ is universal; tag_ is detailed English
+3. spaCy Doc + Token are the core objects
+4. Lexical ambiguity = one word, multiple pos_ tags depending on context
+5. No pre-trained spaCy model for Ewe — use MasakhaPOS / Flair instead
