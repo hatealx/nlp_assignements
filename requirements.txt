@@ -7,3 +7,5 @@ nltk>=3.8.0
 
 # Assignment 2: Syntactic tagging
 spacy>=3.7.0
+
+# Assignment 3: Named Entity Recognition (uses same spaCy model)
